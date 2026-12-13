@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Habr Popularity ML Service</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #0f766e;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 600;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .status-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+    }
+    .pill.ok { border-color: #16a34a; color: #86efac; }
+    .pill.err { border-color: #dc2626; color: #fca5a5; }
+    main {
+      max-width: 1260px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin: 12px 0 6px;
+      color: #334155;
+    }
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+    textarea {
+      min-height: 210px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13px;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .chip button {
+      border: none;
+      background: none;
+      color: #1d4ed8;
+      cursor: pointer;
+      padding: 0;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .hub-dropdown {
+      max-height: 165px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      margin-top: 4px;
+      background: #fff;
+    }
+    .hub-option {
+      padding: 7px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .hub-option:hover { background: #f8fafc; }
+    .hub-meta { color: var(--muted); font-size: 12px; }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .btn {
+      padding: 10px 16px;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      flex: 1;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+    .btn-secondary {
+      background: #fff;
+      color: #334155;
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { background: #f8fafc; }
+    .error-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger);
+      font-size: 13px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-value {
+      font-size: 30px;
+      font-weight: 700;
+      margin-top: 4px;
+      color: var(--primary);
+    }
+    .kpi-value.score { color: var(--accent); }
+    .kpi-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      background: #f8fafc;
+    }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      margin: 16px 0 6px;
+    }
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .feat-item {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .feat-item .k { font-size: 11px; color: var(--muted); }
+    .feat-item .v { font-size: 15px; font-weight: 600; margin-top: 2px; }
+    .placeholder {
+      color: var(--muted);
+      font-size: 14px;
+      padding: 28px 10px;
+      text-align: center;
+    }
+    a { color: #93c5fd; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div>
+        <h1>Habr Popularity ML Service</h1>
+        <div class="subtitle">Прогноз закладок, рейтинга и просмотров статьи до публикации (LightGBM + Giga-Embeddings + Redis + pgvector)</div>
+      </div>
+      <div class="status-bar">
+        <span class="pill" :class="health.postgres_ok ? 'ok' : 'err'">PostgreSQL: {{ health.postgres_ok ? 'OK' : 'OFF' }}</span>
+        <span class="pill" :class="health.redis_ok ? 'ok' : 'err'">Redis: {{ health.redis_ok ? 'OK' : 'OFF' }}</span>
+        <span class="pill" :class="health.models_loaded ? 'ok' : 'err'" title="Версии моделей: закладки / рейтинг / просмотры">ML: {{ health.models_loaded ? modelVersionsLabel : 'LOADING' }}</span>
+        <a href="/docs" target="_blank">Swagger /docs</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>
+          <span>Черновик статьи</span>
+          <button type="button" class="btn btn-secondary" style="padding:5px 10px;font-size:12px;" @click="fillExample">
+            Заполнить примером
+          </button>
+        </h2>
+
+        <form @submit.prevent="submitDraft">
+          <label for="title">Заголовок статьи</label>
+          <input id="title" type="text" v-model="form.title" required placeholder="Например: Оптимизация SQL-запросов в PostgreSQL 16 на практике" />
+
+          <label for="hubSearch">Хабы (поиск из Redis Online Feature Store, выбрано: {{ form.hubs.length }})</label>
+          <input id="hubSearch" type="text" v-model="hubQuery" placeholder="Введите название или alias хаба (python, postgresql, machine_learning...)" />
+
+          <div class="hub-dropdown" v-if="filteredHubs.length > 0 && hubQuery.trim().length > 0">
+            <div class="hub-option" v-for="h in filteredHubs" :key="h.alias" @click="addHub(h.alias)">
+              <span>{{ h.title }} <span class="hub-meta">({{ h.alias }})</span></span>
+              <span class="hub-meta">{{ formatNum(h.subscribers) }} подп. | {{ h.rating }}</span>
+            </div>
+          </div>
+
+          <div class="chips" v-if="form.hubs.length > 0">
+            <span class="chip" v-for="alias in form.hubs" :key="alias">
+              {{ hubTitleByAlias(alias) }}
+              <button type="button" @click="removeHub(alias)">x</button>
+            </span>
+          </div>
+
+          <label for="tags">Теги (через запятую)</label>
+          <input id="tags" type="text" v-model="tagsInput" placeholder="postgresql, sql, performance, backend" />
+
+          <div class="row-2">
+            <div>
+              <label for="pubDay">Планируемый день недели</label>
+              <select id="pubDay" v-model="form.pub_day">
+                <option value="Mon">Понедельник (Mon)</option>
+                <option value="Tue">Вторник (Tue)</option>
+                <option value="Wed">Среда (Wed)</option>
+                <option value="Thu">Четверг (Thu)</option>
+                <option value="Fri">Пятница (Fri)</option>
+                <option value="Sat">Суббота (Sat)</option>
+                <option value="Sun">Воскресенье (Sun)</option>
+              </select>
+            </div>
+            <div>
+              <label for="pubHour">Час публикации (МСК, 0-23)</label>
+              <input id="pubHour" type="number" min="0" max="23" v-model.number="form.pub_hour" />
+            </div>
+          </div>
+
+          <label for="body">Текст черновика (Markdown)</label>
+          <textarea id="body" v-model="form.text_markdown" required placeholder="Вставьте текст статьи с заголовками ## и блоками кода ```...```"></textarea>
+
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" :disabled="loading">
+              {{ loading ? 'Расчет прогноза и поиск похожих...' : 'Оценить статью' }}
+            </button>
+          </div>
+
+          <div class="error-box" v-if="error">{{ error }}</div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>Результат прогноза</span>
+          <span class="hub-meta" v-if="result">Время ответа: {{ result.latency_ms }} мс</span>
+        </h2>
+
+        <div v-if="!result" class="placeholder">
+          Заполните форму черновика слева (или нажмите «Заполнить примером») и запустите оценку.
+          Сервис вычислит структурные признаки, загрузит статистику хабов из Redis, построит эмбеддинг Giga-Embeddings,
+          спрогнозирует закладки, рейтинг и просмотры и найдет похожие статьи через pgvector.
+        </div>
+
+        <div v-else>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">Прогноз закладок (favorites)</div>
+              <div class="kpi-value">{{ Math.round(result.predicted_favorites) }}</div>
+              <div class="kpi-note">Точное значение: {{ result.predicted_favorites }}</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Прогноз рейтинга (score)</div>
+              <div class="kpi-value score">{{ result.predicted_score >= 0 ? '+' : '' }}{{ result.predicted_score }}</div>
+              <div class="kpi-note">итоговый рейтинг статьи</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Прогноз просмотров (views)</div>
+              <div class="kpi-value">{{ result.predicted_views.toLocaleString('ru-RU') }}</div>
+              <div class="kpi-note">через 2 недели после публикации</div>
+            </div>
+          </div>
+
+          <div class="section-title">Автоматически вычисленные признаки черновика</div>
+          <div class="feat-grid">
+            <div class="feat-item">
+              <div class="k">Время чтения</div>
+              <div class="v">{{ result.computed_features.reading_time }} мин</div>
+            </div>
+            <div class="feat-item">
+              <div class="k">Подзаголовков</div>
+              <div class="v">{{ result.computed_features.headings_count }}</div>
+            </div>
+            <div class="feat-item">
+              <div class="k">Блоков кода</div>
+              <div class="v">{{ result.computed_features.code_blocks_count }}</div>
+            </div>
+            <div class="feat-item">
+              <div class="k">Макс. аудитория хаба</div>
+              <div class="v">{{ formatNum(result.computed_features.max_hub_subscribers) }}</div>
+            </div>
+            <div class="feat-item">
+              <div class="k">Суммарная аудитория</div>
+              <div class="v">{{ formatNum(result.computed_features.sum_hub_subscribers) }}</div>
+            </div>
+            <div class="feat-item">
+              <div class="k">Средний рейтинг хабов</div>
+              <div class="v">{{ result.computed_features.avg_hub_rating }}</div>
+            </div>
+          </div>
+
+          <div class="section-title" v-if="result.matched_hubs.length > 0">Найденные хабы из Redis Feature Store</div>
+          <table v-if="result.matched_hubs.length > 0">
+            <thead>
+              <tr>
+                <th>Хаб</th>
+                <th class="num">Подписчики</th>
+                <th class="num">Рейтинг</th>
+                <th class="num">Просмотры</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="h in result.matched_hubs" :key="h.alias">
+                <td>{{ h.title }} <span class="hub-meta">({{ h.alias }})</span></td>
+                <td class="num">{{ formatNum(h.subscribers) }}</td>
+                <td class="num">{{ h.rating }}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="section-title">Похожие статьи на Хабре (pgvector HNSW)</div>
+          <table>
+            <thead>
+              <tr>
+                <th>Статья</th>
+                <th class="num">Сходство</th>
+                <th class="num">Закладки</th>
+                <th class="num">Рейтинг</th>
+                <th class="num">Просмотры</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="art in result.similar_articles" :key="art.id">
+                <td>{{ art.title }}</td>
+                <td class="num">{{ (art.cosine_sim * 100).toFixed(1) }}%</td>
+                <td class="num">{{ art.favorites_count }}</td>
+                <td class="num">{{ art.score }}</td>
+                <td class="num">{{ art.reading_count.toLocaleString('ru-RU') }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const { createApp } = Vue;
+
+    createApp({
+      data() {
+        return {
+          health: { postgres_ok: false, redis_ok: false, models_loaded: false, model_versions: {} },
+          allHubs: [],
+          hubQuery: "",
+          tagsInput: "postgresql, sql, pgvector, python",
+          form: {
+            title: "",
+            text_markdown: "",
+            hubs: ["postgresql", "sql"],
+            pub_day: "Sat",
+            pub_hour: 11,
+            top_k_similar: 5,
+          },
+          loading: false,
+          error: "",
+          result: null,
+        };
+      },
+      computed: {
+        modelVersionsLabel() {
+          const v = this.health.model_versions || {};
+          return ["favorites_count", "score", "reading_count"].map((t) => "v" + (v[t] ?? "?")).join(" / ");
+        },
+        filteredHubs() {
+          const q = this.hubQuery.trim().toLowerCase();
+          if (!q) return [];
+          return this.allHubs
+            .filter(h =>
+              !this.form.hubs.includes(h.alias) &&
+              (h.title.toLowerCase().includes(q) || h.alias.toLowerCase().includes(q))
+            )
+            .slice(0, 12);
+        },
+      },
+      async mounted() {
+        await Promise.all([this.loadHealth(), this.loadHubs()]);
+      },
+      methods: {
+        async loadHealth() {
+          try {
+            const resp = await fetch("/health");
+            if (resp.ok) this.health = await resp.json();
+          } catch (_) {}
+        },
+        async loadHubs() {
+          try {
+            const resp = await fetch("/hubs?limit=500");
+            if (resp.ok) this.allHubs = await resp.json();
+          } catch (_) {}
+        },
+        hubTitleByAlias(alias) {
+          const found = this.allHubs.find(h => h.alias === alias);
+          return found ? `${found.title} (${alias})` : alias;
+        },
+        addHub(alias) {
+          if (this.form.hubs.length < 10 && !this.form.hubs.includes(alias)) {
+            this.form.hubs.push(alias);
+          }
+          this.hubQuery = "";
+        },
+        removeHub(alias) {
+          this.form.hubs = this.form.hubs.filter(h => h !== alias);
+        },
+        formatNum(n) {
+          return Number(n || 0).toLocaleString("ru-RU");
+        },
+        fillExample() {
+          this.form.title = "Практическое руководство по pgvector и индексам HNSW в PostgreSQL 16";
+          this.form.hubs = ["postgresql", "sql", "machine_learning", "python"];
+          this.tagsInput = "postgresql, pgvector, hnsw, embeddings, python, ml";
+          this.form.pub_day = "Sat";
+          this.form.pub_hour = 11;
+          this.form.text_markdown = [
+            "Привет, Хабр! В этой статье разберем, как хранить 1024-мерные эмбеддинги нейросетей прямо в PostgreSQL с помощью расширения pgvector и получать миллисекундный поиск похожих документов.",
+            "",
+            "## Зачем использовать pgvector вместо отдельной векторной БД",
+            "Когда данные и метаданные уже живут в PostgreSQL, отдельная векторная база усложняет синхронизацию и транзакционность. С pgvector векторы хранятся в той же таблице, что и основные признаки.",
+            "",
+            "## Создание таблицы и индекса HNSW",
+            "```sql",
+            "CREATE EXTENSION IF NOT EXISTS vector;",
+            "CREATE INDEX idx_articles_emb ON features.articles_ml USING hnsw (embedding vector_cosine_ops);",
+            "```",
+            "",
+            "## Поиск ближайших соседей по косинусному сходству",
+            "```sql",
+            "SELECT id, title, 1 - (embedding <=> $1::vector) AS cosine_sim",
+            "FROM features.articles_ml",
+            "ORDER BY embedding <=> $1::vector",
+            "LIMIT 5;",
+            "```",
+            "",
+            "## Генерация эмбеддингов в Python",
+            "```python",
+            "from sentence_transformers import SentenceTransformer",
+            "model = SentenceTransformer('ai-sage/Giga-Embeddings-instruct-480M-0826', trust_remote_code=True)",
+            "vec = model.encode(['Пример текста'], normalize_embeddings=True)[0]",
+            "```",
+            "",
+            "## Итоги и замеры производительности",
+            "На выборке из 10 000 статей поиск с индексом HNSW выполняется быстрее 5 миллисекунд, а качество релевантности стабильно высокое.",
+          ].join("\n");
+        },
+        async submitDraft() {
+          this.error = "";
+          if (this.form.hubs.length === 0) {
+            this.error = "Выберите хотя бы один хаб.";
+            return;
+          }
+          const tags = this.tagsInput
+            .split(",")
+            .map(t => t.trim())
+            .filter(Boolean);
+
+          this.loading = true;
+          try {
+            const resp = await fetch("/predict", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...this.form, tags }),
+            });
+            const payload = await resp.json();
+            if (!resp.ok) {
+              this.error = payload.detail ? JSON.stringify(payload.detail) : "Ошибка запроса";
+              return;
+            }
+            this.result = payload;
+          } catch (err) {
+            this.error = "Сервер недоступен: " + err.message;
+          } finally {
+            this.loading = false;
+          }
+        },
+      },
+    }).mount("#app");
+  </script>
+</body>
+</html>

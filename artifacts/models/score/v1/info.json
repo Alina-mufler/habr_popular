@@ -1,0 +1,30 @@
+{
+  "target": "score",
+  "version": 1,
+  "created_at": "2026-12-07T08:52:42.496891+00:00",
+  "source": "train",
+  "model": "LightGBM",
+  "feature_set": "tabular_plus_embeddings",
+  "best_params": {
+    "subsample_freq": 1,
+    "subsample": 1.0,
+    "num_leaves": 63,
+    "n_estimators": 400,
+    "min_child_samples": 40,
+    "learning_rate": 0.03
+  },
+  "train_period": [
+    "2026-09-01",
+    "2026-10-25"
+  ],
+  "eval_period": [
+    "2026-10-26",
+    "2026-11-22"
+  ],
+  "cv_r2_log": 0.3699,
+  "eval_metrics": {
+    "r2_log": 0.3893,
+    "mae": 6.541,
+    "medae": 2.592
+  }
+}
