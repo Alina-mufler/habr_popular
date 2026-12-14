@@ -158,6 +158,21 @@
       border-bottom: 1px solid #f1f5f9;
     }
     .hub-option:hover { background: #f8fafc; }
+    .hub-option.custom { color: #1d4ed8; }
+    .chip.company { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .chip.company button { color: #92400e; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+    .checkbox-row input { width: 16px; height: 16px; margin: 0; }
+    .hint { color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 4px; }
     .hub-meta { color: var(--muted); font-size: 12px; }
     .actions {
       display: flex;
@@ -297,21 +312,31 @@
           <input id="title" type="text" v-model="form.title" required placeholder="Например: Оптимизация SQL-запросов в PostgreSQL 16 на практике" />
 
           <label for="hubSearch">Хабы (поиск из Redis Online Feature Store, выбрано: {{ form.hubs.length }})</label>
-          <input id="hubSearch" type="text" v-model="hubQuery" placeholder="Введите название или alias хаба (python, postgresql, machine_learning...)" />
+          <input id="hubSearch" type="text" v-model="hubQuery" @keydown.enter.prevent="addFromQuery" placeholder="Введите название или alias хаба (python, postgresql, machine_learning...)" />
+          <div class="hint">Блога компании нет в каталоге: впишите его alias из адреса статьи (habr.com/ru/companies/<b>timeweb</b>/...) и нажмите Enter.</div>
 
-          <div class="hub-dropdown" v-if="filteredHubs.length > 0 && hubQuery.trim().length > 0">
+          <div class="hub-dropdown" v-if="hubQuery.trim().length > 0 && (filteredHubs.length > 0 || customAlias)">
             <div class="hub-option" v-for="h in filteredHubs" :key="h.alias" @click="addHub(h.alias)">
               <span>{{ h.title }} <span class="hub-meta">({{ h.alias }})</span></span>
               <span class="hub-meta">{{ formatNum(h.subscribers) }} подп. | {{ h.rating }}</span>
             </div>
+            <div class="hub-option custom" v-if="customAlias" @click="addCustomHub">
+              <span>Добавить «{{ customAlias }}» как блог компании</span>
+              <span class="hub-meta">нет в каталоге хабов</span>
+            </div>
           </div>
 
           <div class="chips" v-if="form.hubs.length > 0">
-            <span class="chip" v-for="alias in form.hubs" :key="alias">
+            <span class="chip" :class="{ company: !isCatalogHub(alias) }" v-for="alias in form.hubs" :key="alias">
               {{ hubTitleByAlias(alias) }}
               <button type="button" @click="removeHub(alias)">x</button>
             </span>
           </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" v-model="form.is_corporative" />
+            Публикация в блоге компании
+          </label>
 
           <label for="tags">Теги (через запятую)</label>
           <input id="tags" type="text" v-model="tagsInput" placeholder="postgresql, sql, performance, backend" />
@@ -466,6 +491,7 @@
             title: "",
             text_markdown: "",
             hubs: ["postgresql", "sql"],
+            is_corporative: false,
             pub_day: "Sat",
             pub_hour: 11,
             top_k_similar: 5,
@@ -490,6 +516,12 @@
             )
             .slice(0, 12);
         },
+        customAlias() {
+          // alias блога компании, которого нет в каталоге: латиница, цифры, _ и -
+          const q = this.hubQuery.trim().toLowerCase();
+          if (!/^[a-z0-9_-]{2,}$/.test(q) || this.isCatalogHub(q) || this.form.hubs.includes(q)) return "";
+          return q;
+        },
       },
       async mounted() {
         await Promise.all([this.loadHealth(), this.loadHubs()]);
@@ -509,13 +541,30 @@
         },
         hubTitleByAlias(alias) {
           const found = this.allHubs.find(h => h.alias === alias);
-          return found ? `${found.title} (${alias})` : alias;
+          return found ? `${found.title} (${alias})` : `Блог компании (${alias})`;
+        },
+        isCatalogHub(alias) {
+          return this.allHubs.some(h => h.alias === alias);
         },
         addHub(alias) {
           if (this.form.hubs.length < 10 && !this.form.hubs.includes(alias)) {
             this.form.hubs.push(alias);
           }
           this.hubQuery = "";
+        },
+        addCustomHub() {
+          const alias = this.customAlias;
+          if (!alias) return;
+          this.addHub(alias);
+          this.form.is_corporative = true;  // вне каталога бывают только блоги компаний
+        },
+        addFromQuery() {
+          // Enter: точное совпадение alias из каталога, единственный найденный хаб или блог компании
+          const q = this.hubQuery.trim().toLowerCase();
+          const exact = this.allHubs.find(h => h.alias === q);
+          if (exact) return this.addHub(exact.alias);
+          if (this.filteredHubs.length === 1) return this.addHub(this.filteredHubs[0].alias);
+          if (this.customAlias) this.addCustomHub();
         },
         removeHub(alias) {
           this.form.hubs = this.form.hubs.filter(h => h !== alias);
